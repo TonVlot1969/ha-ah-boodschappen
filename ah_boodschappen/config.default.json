@@ -1,0 +1,30 @@
+{
+  "mode": "ah",
+  "persons": 2,
+  "recipes_per_week": 3,
+  "max_active_minutes": 30,
+  "diet": {
+    "groceries": "vegetarian",
+    "dinner": "vegan",
+    "dinner_allow_dairy": true,
+    "dinner_allow_egg": false
+  },
+  "delivery": {
+    "weekday": "tuesday",
+    "preferred_windows": [["08:00", "12:00"], ["10:00", "14:00"]],
+    "max_fee_eur": 2.0
+  },
+  "pattern": {
+    "lookback_orders": 16,
+    "min_times_bought": 2,
+    "min_share": 0.25,
+    "lookback_days": 31
+  },
+  "pantry": [
+    "azijn", "bakpoeder", "bloem", "bouillon", "chilivlokken", "kaneel", "kerriepoeder",
+    "ketjap", "knoflook", "knoflookpoeder", "komijn", "maizena", "mosterd", "olie",
+    "olijfolie", "oregano", "paprikapoeder", "peper", "sojasaus", "suiker", "tijm",
+    "water", "zonnebloemolie", "zout"
+  ],
+  "port": 8765
+}

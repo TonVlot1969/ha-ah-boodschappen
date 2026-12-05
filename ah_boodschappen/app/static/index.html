@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AH Weekboodschappen</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--muted:#6b7380;--line:#e3e6ea;--brand:#00a0e2;--ok:#2e9d5b;--warn:#c9711a;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2028;--ink:#e8ebef;--muted:#9aa3ad;--line:#2b323c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--brand);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px;margin:0}
+.badge{font-size:12px;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px}
+main{max-width:860px;margin:0 auto;padding:16px 16px 120px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--muted);font-size:14px}
+.errors{border-color:var(--warn);color:var(--warn)}
+.recipes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.recipe{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.recipe b{font-size:15px}
+.recipe details{border-top:1px solid var(--line);padding-top:6px}.recipe summary{cursor:pointer;font-weight:600}.recipe ul,.recipe ol{padding-left:20px;margin:6px 0}.recipe li{margin:3px 0;font-size:14px}.recipe a{color:var(--brand)}
+.recipe img{width:calc(100% + 24px);margin:-12px -12px 4px;aspect-ratio:4/3;object-fit:cover;border-radius:12px 12px 0 0;display:block;background:var(--line)}
+@media (max-width:520px){main{padding:10px 10px 120px}section{padding:12px}.recipes{grid-template-columns:1fr}.item{grid-template-columns:24px 1fr auto;}.item>*:nth-child(4){grid-column:2/4;justify-self:end}}
+.row{display:flex;gap:8px;align-items:center}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+button.primary{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+.star{border:none;background:none;font-size:20px;padding:0 4px;min-height:auto}
+.item{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:none}
+.item input[type=checkbox]{width:22px;height:22px}
+.item .t{font-size:15px}
+.item .s{font-size:12px;color:var(--muted)}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{min-height:32px;padding:2px 10px}
+.price{min-width:60px;text-align:right;font-variant-numeric:tabular-nums}
+.missing .t{color:var(--bad)}
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.slot.sel{border-color:var(--brand);outline:2px solid var(--brand)}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+footer .tot{font-size:18px;font-weight:700}
+textarea{width:100%;min-height:90px;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font-weight:600}
+.result{white-space:pre-line}
+</style>
+</head>
+<body>
+<header><h1>AH Weekboodschappen</h1><span class="badge" id="mode">laden...</span></header>
+<main>
+  <section id="login" hidden>
+    <h2>Inloggen bij AH</h2>
+    <p class="muted">Doe dit op je pc. 1) Open de AH-inlogpagina en log in. 2) Daarna probeert de browser naar een appie://login-exit?code=... adres te gaan. Kopieer dat adres (of alleen de code). 3) Plak het hieronder.</p>
+    <p><a id="loginLink" href="#" target="_blank" rel="noopener">AH-inlogpagina openen</a></p>
+    <textarea id="loginCode" placeholder="appie://login-exit?code=..."></textarea>
+    <p><button class="primary" onclick="doLogin()">Inloggen</button> <span id="loginMsg" class="muted"></span></p>
+  </section>
+  <section id="errors" class="errors" hidden></section>
+  <section>
+    <h2>Bezorgen</h2>
+    <div class="slots" id="slots"></div>
+    <p><button id="reserve" onclick="reserveSlot()">Reserveer dit slot bij AH</button></p>
+    <div id="reserveResult" class="result" hidden></div>
+    <p class="muted">Afronden en afrekenen doe je zelf in de AH-app. De app rekent niet af.</p>
+  </section>
+  <section>
+    <h2>Avondeten (vegan, zuivel mag)</h2>
+    <div class="recipes" id="recipes"></div>
+  </section>
+  <section>
+    <h2>Ingrediënten voor de recepten</h2>
+    <div id="ingredients"></div>
+    <p class="muted">Wat je in huis hebt (zout, olie, kruiden...) is al weggelaten. Zie voorraadkast onderaan.</p>
+  </section>
+  <section>
+    <h2>Vaste boodschappen (jouw patroon)</h2>
+    <div id="staples"></div>
+  </section>
+  <section>
+    <details><summary>Voorraadkast (wordt nooit besteld)</summary>
+      <p class="muted">Eén per regel.</p>
+      <textarea id="pantry"></textarea>
+      <button onclick="savePantry()">Opslaan en opnieuw berekenen</button>
+    </details>
+  </section>
+  <section id="result" class="result" hidden></section>
+</main>
+<footer>
+  <div><div class="tot" id="total">€ 0,00</div><div class="muted" id="count"></div></div>
+  <button class="primary" id="go" onclick="submitOrder()">Zet in mandje</button>
+</footer>
+<script>
+let P = null, chosen = [], pool = [], checked = {}, qty = {}, slotId = null, pers = {}, openR = new Set();
+const eur = n => "€ " + n.toFixed(2).replace(".", ",");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const key = it => it.id ?? ("?" + it.title);
+
+async function doLogin(){
+  const msg = document.getElementById("loginMsg"); msg.textContent = "bezig...";
+  const r = await (await fetch("api/login", {method: "POST", body: JSON.stringify({code: document.getElementById("loginCode").value})})).json();
+  if (r.ok) { msg.textContent = "Gelukt"; document.getElementById("login").hidden = true; load(); }
+  else msg.textContent = "Mislukt: " + (r.error || "onbekend");
+}
+
+async function load(){
+  const st = await (await fetch("api/status")).json();
+  if (!st.logged_in) {
+    document.getElementById("login").hidden = false;
+    document.getElementById("loginLink").href = st.login_url;
+    document.getElementById("mode").textContent = "niet ingelogd";
+    return;
+  }
+  const r = await fetch("api/proposal"); P = await r.json();
+  chosen = P.recipes.slice(); pool = P.alternatives.slice(); checked = {}; qty = {};
+  slotId = P.slot ? P.slot.id : null;
+  document.getElementById("mode").textContent = P.mode === "demo" ? "demo-modus" : "live AH";
+  document.getElementById("pantry").value = P.pantry.join("\n");
+  const e = document.getElementById("errors");
+  e.hidden = !P.errors.length;
+  e.innerHTML = "<b>Niet alles lukte:</b><br>" + P.errors.map(esc).join("<br>");
+  render();
+}
+
+const persons = r => pers[r.id] ?? P.persons;
+const factor = r => persons(r) / (r.servings || 2);
+const r1 = n => Math.round(n * 10) / 10;
+function packs(it, f){
+  const need = it.amount != null ? it.amount * f : null;
+  if (it.amount_unit === "misc") return 1;  // el, tl, snufje: 1 verpakking is genoeg
+  if (need != null && it.pkg_amount && it.pkg_unit === it.amount_unit)
+    return Math.max(1, Math.ceil(need / it.pkg_amount - 0.05));
+  if (need != null && it.amount_unit === "st" && !it.pkg_unit && need <= 8)
+    return Math.max(1, Math.ceil(need - 0.05));
+  return f > 2 ? Math.ceil(f / 2) : 1;  // onbekende verpakking: ruwe schatting
+}
+function amountText(it, f){
+  if (it.amount == null) return it.reason;
+  const n = it.amount * f;
+  let a;
+  if (it.amount_unit === "g") a = n >= 1000 ? `${r1(n / 1000)} kg` : `${Math.round(n)} g`;
+  else if (it.amount_unit === "ml") a = n >= 1000 ? `${r1(n / 1000)} l` : `${Math.round(n)} ml`;
+  else a = `${r1(n)}${it.amount_label ? " " + it.amount_label : ""}`;
+  return `${it.ing_name}: ${a}`;
+}
+function ingLine(ing, f){
+  if (ing.amount == null) return esc(ing.quantity_text || ing.name);
+  const n = ing.amount * f;
+  let a;
+  if (ing.amount_unit === "g") a = n >= 1000 ? `${r1(n / 1000)} kg` : `${Math.round(n)} g`;
+  else if (ing.amount_unit === "ml") a = n >= 1000 ? `${r1(n / 1000)} l` : `${Math.round(n)} ml`;
+  else a = `${r1(n)}${ing.amount_label ? " " + ing.amount_label : ""}`;
+  return `<b>${esc(a)}</b> ${esc(ing.name)}${ing.in_pantry ? ' <span class="muted">(voorraadkast)</span>' : ""}`;
+}
+function recipeText(r){
+  const f = factor(r);
+  return `<details ${openR.has(r.id) ? "open" : ""} ontoggle="this.open ? openR.add(${r.id}) : openR.delete(${r.id})"><summary>Lees recept (${persons(r)} pers.)</summary>
+    ${r.description ? `<p class="muted">${esc(r.description)}</p>` : ""}
+    <ul>${r.ingredients.map(x => `<li>${ingLine(x, f)}</li>`).join("")}</ul>
+    ${r.steps && r.steps.length ? `<ol>${r.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${r.servings && persons(r) !== r.servings ? `<p class="muted">Het origineel is voor ${r.servings} personen; hoeveelheden hierboven zijn omgerekend, die in de stappen niet.</p>` : ""}
+    ${r.url ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Open bij AH</a></p>` : ""}
+  </details>`;
+}
+function setPersons(i, d){
+  const r = chosen[i];
+  pers[r.id] = Math.max(1, Math.min(12, persons(r) + d));
+  for (const it of r.items) delete qty[key(it)];
+  render();
+}
+function recipeItems(){
+  const m = {};
+  for (const r of chosen) for (const it0 of r.items){
+    const f = factor(r);
+    const it = {...it0, quantity: it0.id === null ? 1 : packs(it0, f),
+                reason: amountText(it0, f) + ` (${persons(r)} pers.)`};
+    const k = key(it);
+    if (m[k]) { m[k].quantity += it.quantity; m[k].source += " + " + it.source; m[k].reason += " + " + it.reason; }
+    else m[k] = it;
+  }
+  const staple = new Set(P.staples.map(key));
+  return Object.values(m).filter(it => !staple.has(key(it)));
+}
+
+function itemRow(it){
+  const k = key(it);
+  if (!(k in checked)) checked[k] = it.id !== null;
+  if (!(k in qty)) qty[k] = it.quantity;
+  const miss = it.id === null;
+  return `<div class="item ${miss ? "missing" : ""}">
+    <input type="checkbox" ${checked[k] ? "checked" : ""} ${miss ? "disabled" : ""} onchange="checked['${esc(k)}']=this.checked;totals()">
+    <div><div class="t">${esc(it.title)}</div><div class="s">${esc(it.reason)} · ${esc(it.source)}</div></div>
+    <div class="qty"><button onclick="bump('${esc(k)}',-1)">−</button><span>${qty[k]}</span><button onclick="bump('${esc(k)}',1)">+</button></div>
+    <div class="price">${eur((it.price || 0) * qty[k])}</div></div>`;
+}
+
+function render(){
+  document.getElementById("slots").innerHTML = P.slots.length ? P.slots.map(s =>
+    `<div class="slot ${s.id === slotId ? "sel" : ""}" onclick="slotId='${esc(s.id)}';render()">
+      ${esc(s.date)}<br><b>${esc(s.start)}-${esc(s.end)}</b><br><span class="muted">${s.fee ? eur(s.fee) : "gratis"}</span></div>`).join("")
+    : "<span class='muted'>Geen bezorgmomenten gevonden.</span>";
+  document.getElementById("recipes").innerHTML = chosen.map((r, i) => `<div class="recipe">
+    ${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : ""}
+    <div class="row"><b style="flex:1">${esc(r.title)}</b><button class="star" title="Favoriet">${P.favorites.includes(r.id) ? "★" : "☆"}</button></div>
+    <div class="row"><span class="tag">${r.active_minutes} min bereiden</span>${r.oven_minutes ? `<span class="tag">+${r.oven_minutes} min oven</span>` : ""}<span class="tag">${esc(r.label)}</span></div>
+    <div class="row"><span class="muted" style="flex:1">Eten mee</span><button onclick="setPersons(${i},-1)">−</button><b>${persons(r)}</b><button onclick="setPersons(${i},1)">+</button><span class="muted">pers.</span></div>
+    ${recipeText(r)}
+    <button onclick="swap(${i})" ${pool.length ? "" : "disabled"}>Ander recept</button></div>`).join("");
+  document.getElementById("ingredients").innerHTML = recipeItems().map(itemRow).join("") || "<span class='muted'>Niets nodig.</span>";
+  document.getElementById("staples").innerHTML = P.staples.map(itemRow).join("") || "<span class='muted'>Geen patroon gevonden.</span>";
+  totals();
+}
+
+function allItems(){ return [...P.staples, ...recipeItems()]; }
+function selected(){ return allItems().filter(it => checked[key(it)] && it.id !== null).map(it => ({...it, quantity: qty[key(it)]})); }
+function totals(){
+  const s = selected(), sl = P.slots.find(x => x.id === slotId);
+  const t = s.reduce((a, it) => a + (it.price || 0) * it.quantity, 0) + (sl ? sl.fee : 0);
+  document.getElementById("total").textContent = eur(t);
+  document.getElementById("count").textContent = `${s.length} producten` + (sl ? ` · bezorgen ${sl.date} ${sl.start}` : "");
+}
+function bump(k, d){ qty[k] = Math.max(0, qty[k] + d); render(); }
+function swap(i){ pool.push(chosen[i]); chosen[i] = pool.shift(); render(); }
+
+async function savePantry(){
+  const pantry = document.getElementById("pantry").value.split("\n");
+  await fetch("api/pantry", {method: "POST", body: JSON.stringify({pantry})});
+  load();
+}
+
+async function reserveSlot(){
+  const sl = P.slots.find(x => x.id === slotId);
+  if (!sl) { alert("Kies eerst een bezorgmoment."); return; }
+  if (!confirm(`Bezorgmoment ${sl.date} ${sl.start}-${sl.end} reserveren bij AH? Je rondt de bestelling daarna zelf af in de AH-app.`)) return;
+  const btn = document.getElementById("reserve"); btn.disabled = true; btn.textContent = "Bezig...";
+  let res;
+  try { res = await (await fetch("api/reserve", {method: "POST", body: JSON.stringify({slot_id: slotId})})).json(); }
+  catch (e) { res = {ok: false, log: ["de app reageert niet: " + e]}; }
+  const el = document.getElementById("reserveResult"); el.hidden = false;
+  el.classList.toggle("errors", !res.ok);
+  el.innerHTML = (res.ok ? "<b>Gelukt.</b> Kijk in de AH-app of het bezorgmoment klopt.\n\n"
+                         : "<b>Niet gelukt.</b> Er is niets gereserveerd of besteld. Stuur een screenshot van dit blok door.\n\n")
+                 + res.log.map(esc).join("\n");
+  btn.disabled = false; btn.textContent = "Reserveer dit slot bij AH";
+}
+
+async function submitOrder(){
+  const s = selected();
+  if (!confirm(`${s.length} producten in je AH-mandje zetten? Er wordt niets besteld of betaald.`)) return;
+  const sl = P.slots.find(x => x.id === slotId);
+  const slotLabel = sl ? `${sl.date} ${sl.start}-${sl.end}` : null;
+  const btn = document.getElementById("go"); btn.disabled = true; btn.textContent = "Bezig...";
+  let res;
+  try {
+    const r = await fetch("api/submit", {method: "POST", body: JSON.stringify({
+      items: s, slot_id: slotId, slot_label: slotLabel, recipe_ids: chosen.map(r => r.id)})});
+    res = await r.json();
+  } catch (e) {
+    res = {ok: false, cart: "NIET GELUKT: de app reageert niet (" + e + ")"};
+  }
+  const el = document.getElementById("result"); el.hidden = false;
+  el.classList.toggle("errors", !res.ok);
+  el.innerHTML = res.ok
+    ? `<h2>Gelukt</h2>Mandje: ${esc(res.cart)}\nBezorgmoment: ${esc(res.slot || "geen gekozen")}\n\nOpen nu de AH-app, check je mandje, kies het bezorgmoment en rond de bestelling af.`
+      + `\n\n<b>Recepten als favoriet in de AH-app:</b> tik op een recept, het opent in de AH-app. Geef het daar een hartje.`
+      + `<ul style="white-space:normal;margin:6px 0">${chosen.map(r => {
+          const url = r.url || `https://www.ah.nl/allerhande/recept/R-R${r.id}`;
+          return `<li style="margin:6px 0"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(r.title)}</a></li>`;
+        }).join("")}</ul>`
+    : `<h2>Niet gelukt</h2>Mandje: ${esc(res.cart)}\n\nEr is niets besteld. Stuur deze melding door, dan zoek ik het uit.`;
+  el.scrollIntoView({behavior: "smooth"});
+  btn.disabled = false; btn.textContent = "Zet in mandje";
+  P.favorites = [...new Set([...P.favorites, ...chosen.map(r => r.id)])]; render();
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+"""Kleine webserver. Start: python -m app.server  (open daarna http://localhost:8765)
+
+Luistert op het hele netwerk, zodat je hem ook op je iPad of telefoon opent
+via http://<ip-van-je-laptop>:8765 (zelfde wifi).
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import planner
+from .ah_client import LOGIN_URL, make_client
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = Path(__file__).resolve().parent / "static"
+CONFIG_FILE = Path(os.environ.get("AH_CONFIG_FILE") or ROOT / "config.json")
+
+
+def load_config() -> dict:
+    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+
+
+class Handler(BaseHTTPRequestHandler):
+    client = None
+
+    def _json(self, obj, status=200):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def log_message(self, *args):  # stil
+        pass
+
+    def do_GET(self):
+        if self.path.split("?")[0] in ("/", "/index.html"):
+            body = (STATIC / "index.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/api/status":
+            cfg = load_config()
+            logged = cfg["mode"] != "ah" or self.client.logged_in()
+            self._json({"mode": cfg["mode"], "logged_in": logged, "login_url": LOGIN_URL})
+        elif self.path == "/api/proposal":
+            cfg = load_config()
+            self._json(planner.build_proposal(self.client, cfg))
+        else:
+            self._json({"error": "niet gevonden"}, 404)
+
+    def do_POST(self):
+        data = self._body()
+        if self.path == "/api/submit":
+            items = planner.merge_items(data.get("items", []))
+            self._json(planner.submit(self.client, items, data.get("slot_id"),
+                                      data.get("recipe_ids", []), data.get("slot_label")))
+        elif self.path == "/api/reserve":
+            try:
+                self._json(self.client.reserve_slot(data.get("slot_id", "")))
+            except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "log": [str(e)]})
+        elif self.path == "/api/login":
+            raw = (data.get("code") or "").strip()
+            code = raw.split("code=", 1)[1].split("&", 1)[0] if "code=" in raw else raw
+            try:
+                self.client.login_with_code(code)
+                self._json({"ok": True})
+            except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "error": str(e)})
+        elif self.path == "/api/pantry":
+            cfg = load_config()
+            cfg["pantry"] = sorted({p.strip().lower() for p in data.get("pantry", []) if p.strip()})
+            CONFIG_FILE.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+            self._json({"pantry": cfg["pantry"]})
+        else:
+            self._json({"error": "niet gevonden"}, 404)
+
+
+def _lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "localhost"
+
+
+def main():
+    cfg = load_config()
+    Handler.client = make_client(cfg["mode"])
+    if cfg["mode"] == "ah" and not Handler.client.logged_in():
+        print("Let op: nog niet ingelogd bij AH. Log in via de app-pagina.")
+    port = int(os.environ.get("AH_PORT") or cfg["port"])
+    print(f"Modus: {cfg['mode']}")
+    print(f"Laptop:      http://localhost:{port}")
+    print(f"iPad/mobiel: http://{_lan_ip()}:{port}  (zelfde wifi)")
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

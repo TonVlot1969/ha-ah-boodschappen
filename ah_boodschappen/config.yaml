@@ -1,0 +1,15 @@
+name: "AH Boodschappen"
+description: "Weekboodschappen en recepten voorbereiden voor Albert Heijn. Rekent nooit af."
+version: "1.0.0"
+slug: "ah_boodschappen"
+url: "https://github.com/TonVlot1969/ha-ah-boodschappen"
+init: false
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:cart-outline
+panel_title: "Boodschappen"
