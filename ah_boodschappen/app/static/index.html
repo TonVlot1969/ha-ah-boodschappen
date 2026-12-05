@@ -57,6 +57,12 @@ details summary{cursor:pointer;font-weight:600}
     <p><a id="loginLink" href="#" target="_blank" rel="noopener">AH-inlogpagina openen</a></p>
     <textarea id="loginCode" placeholder="appie://login-exit?code=..."></textarea>
     <p><button class="primary" onclick="doLogin()">Inloggen</button> <span id="loginMsg" class="muted"></span></p>
+    <p class="muted">Let op: de code werkt maar één keer en verloopt snel. Is de AH-app geïnstalleerd, dan pakt die de code soms zelf af.</p>
+    <details><summary>Makkelijker: login overnemen van je pc</summary>
+      <p class="muted">Op je pc staat in de map van de oude app het bestand <b>data\tokens.json</b>. Open het met Kladblok en kopieer de tekst tussen de aanhalingstekens achter "refresh_token". Plak die hier. Start de oude app op je pc daarna niet meer.</p>
+      <textarea id="refreshToken" placeholder="refresh token"></textarea>
+      <p><button class="primary" onclick="doRefreshLogin()">Login overnemen</button> <span id="refreshMsg" class="muted"></span></p>
+    </details>
   </section>
   <section id="errors" class="errors" hidden></section>
   <section>
@@ -101,6 +107,13 @@ const key = it => it.id ?? ("?" + it.title);
 async function doLogin(){
   const msg = document.getElementById("loginMsg"); msg.textContent = "bezig...";
   const r = await (await fetch("api/login", {method: "POST", body: JSON.stringify({code: document.getElementById("loginCode").value})})).json();
+  if (r.ok) { msg.textContent = "Gelukt"; document.getElementById("login").hidden = true; load(); }
+  else msg.textContent = "Mislukt: " + (r.error || "onbekend");
+}
+
+async function doRefreshLogin(){
+  const msg = document.getElementById("refreshMsg"); msg.textContent = "bezig...";
+  const r = await (await fetch("api/login_refresh", {method: "POST", body: JSON.stringify({refresh_token: document.getElementById("refreshToken").value})})).json();
   if (r.ok) { msg.textContent = "Gelukt"; document.getElementById("login").hidden = true; load(); }
   else msg.textContent = "Mislukt: " + (r.error || "onbekend");
 }

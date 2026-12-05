@@ -73,10 +73,26 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/login":
             raw = (data.get("code") or "").strip()
             code = raw.split("code=", 1)[1].split("&", 1)[0] if "code=" in raw else raw
+            if not code:
+                self._json({"ok": False, "error": "geen code ingevuld"})
+                return
             try:
                 self.client.login_with_code(code)
                 self._json({"ok": True})
             except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "error": str(e)})
+        elif self.path == "/api/login_refresh":
+            rt = (data.get("refresh_token") or "").strip().strip('"')
+            if not rt:
+                self._json({"ok": False, "error": "geen refresh token ingevuld"})
+                return
+            old = dict(self.client.tokens)
+            try:
+                self.client.tokens = {"refresh_token": rt}
+                self.client._refresh()
+                self._json({"ok": True})
+            except Exception as e:  # noqa: BLE001
+                self.client.tokens = old
                 self._json({"ok": False, "error": str(e)})
         elif self.path == "/api/pantry":
             cfg = load_config()
