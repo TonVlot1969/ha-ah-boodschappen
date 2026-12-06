@@ -29,6 +29,20 @@ from datetime import date, datetime, timedelta, timezone
 import os
 from pathlib import Path
 
+# Op de Beelink werkt IPv6 naar buiten niet goed: elke verbinding wachtte eerst op een
+# IPv6-timeout. Alleen IPv4 gebruiken maakt AH-calls snel en betrouwbaar.
+import socket as _socket
+_orig_getaddrinfo = _socket.getaddrinfo
+
+
+def _ipv4_first(host, port, family=0, type=0, proto=0, flags=0):
+    res = _orig_getaddrinfo(host, port, family, type, proto, flags)
+    v4 = [r for r in res if r[0] == _socket.AF_INET]
+    return v4 or res
+
+
+_socket.getaddrinfo = _ipv4_first
+
 DATA_DIR = Path(os.environ.get("AH_DATA_DIR") or Path(__file__).resolve().parent.parent / "data")
 TOKEN_FILE = DATA_DIR / "tokens.json"
 
