@@ -118,8 +118,22 @@ async function doRefreshLogin(){
   else msg.textContent = "Mislukt: " + (r.error || "onbekend");
 }
 
+function showFatal(msg){
+  document.getElementById("mode").textContent = "fout";
+  const er = document.getElementById("errors"); er.hidden = false;
+  er.innerHTML = "<b>" + esc(msg) + "</b><br>Ververs de pagina om het opnieuw te proberen. Blijft dit gebeuren, stuur dan een screenshot.";
+}
+async function getJSON(url, ms){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, {signal: ctl.signal}); if (!r.ok) throw new Error("server gaf " + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+let loadStarted = 0;
 async function load(fresh){
-  const st = await (await fetch("api/status")).json();
+  if (fresh !== false) loadStarted = Date.now();
+  let st;
+  try { st = await getJSON("api/status", 15000); }
+  catch (e) { showFatal("De app op de Beelink reageert niet (" + e.message + ")."); return; }
   if (!st.logged_in) {
     document.getElementById("login").hidden = false;
     document.getElementById("loginLink").href = st.login_url;
@@ -129,20 +143,16 @@ async function load(fresh){
   document.getElementById("mode").textContent = "ingelogd, voorstel maken...";
   let r;
   try {
-    r = await fetch("api/proposal" + (fresh ? "?fresh=1" : "")); P = await r.json();
+    P = await getJSON("api/proposal" + (fresh ? "?fresh=1" : ""), 20000);
     if (P.pending) {
+      if (Date.now() - loadStarted > 6 * 60 * 1000) { showFatal("Het voorstel maken duurt langer dan 6 minuten, er gaat iets mis bij AH."); return; }
       document.getElementById("mode").textContent = `voorstel maken... ${P.seconds}s`;
       if (P.error) { const er = document.getElementById("errors"); er.hidden = false; er.innerHTML = "<b>Vorige poging mislukt:</b> " + esc(P.error); }
       setTimeout(() => load(false), 3000);
       return;
     }
   }
-  catch (e) {
-    document.getElementById("mode").textContent = "laden mislukt";
-    const er = document.getElementById("errors"); er.hidden = false;
-    er.innerHTML = "<b>Voorstel laden mislukt.</b> Ververs de pagina over een minuut. (" + esc(String(e)) + ")";
-    return;
-  }
+  catch (e) { showFatal("Voorstel laden mislukt (" + e.message + ")."); return; }
   chosen = P.recipes.slice(); pool = P.alternatives.slice(); checked = {}; qty = {};
   slotId = P.slot ? P.slot.id : null;
   document.getElementById("mode").textContent = P.mode === "demo" ? "demo-modus" : "live AH";
@@ -303,7 +313,7 @@ async function submitOrder(){
   btn.disabled = false; btn.textContent = "Zet in mandje";
   P.favorites = [...new Set([...P.favorites, ...chosen.map(r => r.id)])]; render();
 }
-load(false);
+load();
 </script>
 </body>
 </html>

@@ -372,6 +372,8 @@ class RealClient:
         # Volle slots worden overgeslagen; fee = bezorgkosten van AH.
         addr = self._graphql("query { member { address { street houseNumber houseNumberExtra "
                              "postalCode city countryCode } } }", {})["member"]["address"]
+        if not addr:
+            raise AHError("geen bezorgadres gevonden in je AH-account")
         addr = {k: v for k, v in addr.items() if v is not None}
         data = self._graphql("query($a: MemberAddressInput!) { orderDeliverySlots(address: $a) "
                              "{ slots { shiftCode startTime endTime isFullyBooked deliveryLocationId "

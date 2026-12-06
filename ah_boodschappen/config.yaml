@@ -1,6 +1,6 @@
 name: "AH Boodschappen"
 description: "Weekboodschappen en recepten voorbereiden voor Albert Heijn. Rekent nooit af."
-version: "1.0.5"
+version: "1.0.6"
 slug: "ah_boodschappen"
 url: "https://github.com/TonVlot1969/ha-ah-boodschappen"
 init: false
