@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 import socket
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -114,9 +116,23 @@ def _lan_ip() -> str:
         return "localhost"
 
 
+def _keep_alive(client, every_hours: float = 12) -> None:
+    """Ververs de AH-login regelmatig, zodat hij niet verloopt als de app een tijd niet gebruikt wordt."""
+    while True:
+        time.sleep(every_hours * 3600)
+        try:
+            if client.logged_in():
+                client._refresh()
+                print("AH-login ververst")
+        except Exception as e:  # noqa: BLE001
+            print(f"AH-login verversen mislukt: {e}")
+
+
 def main():
     cfg = load_config()
     Handler.client = make_client(cfg["mode"])
+    if cfg["mode"] == "ah":
+        threading.Thread(target=_keep_alive, args=(Handler.client,), daemon=True).start()
     if cfg["mode"] == "ah" and not Handler.client.logged_in():
         print("Let op: nog niet ingelogd bij AH. Log in via de app-pagina.")
     port = int(os.environ.get("AH_PORT") or cfg["port"])
