@@ -126,7 +126,15 @@ async function load(){
     document.getElementById("mode").textContent = "niet ingelogd";
     return;
   }
-  const r = await fetch("api/proposal"); P = await r.json();
+  document.getElementById("mode").textContent = "ingelogd, voorstel laden...";
+  let r;
+  try { r = await fetch("api/proposal"); P = await r.json(); }
+  catch (e) {
+    document.getElementById("mode").textContent = "laden mislukt";
+    const er = document.getElementById("errors"); er.hidden = false;
+    er.innerHTML = "<b>Voorstel laden mislukt.</b> Ververs de pagina over een minuut. (" + esc(String(e)) + ")";
+    return;
+  }
   chosen = P.recipes.slice(); pool = P.alternatives.slice(); checked = {}; qty = {};
   slotId = P.slot ? P.slot.id : null;
   document.getElementById("mode").textContent = P.mode === "demo" ? "demo-modus" : "live AH";
