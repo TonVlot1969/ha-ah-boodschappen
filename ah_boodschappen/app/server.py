@@ -81,8 +81,18 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.client.login_with_code(code)
                 self._json({"ok": True})
+                return
             except Exception as e:  # noqa: BLE001
-                self._json({"ok": False, "error": str(e)})
+                first = str(e)
+            # Code en refresh token zien er hetzelfde uit: probeer het ook als refresh token.
+            old = dict(self.client.tokens)
+            try:
+                self.client.tokens = {"refresh_token": code}
+                self.client._refresh()
+                self._json({"ok": True})
+            except Exception as e:  # noqa: BLE001
+                self.client.tokens = old
+                self._json({"ok": False, "error": f"{first} | als refresh token: {e}"})
         elif self.path == "/api/login_refresh":
             rt = (data.get("refresh_token") or "").strip().strip('"')
             if not rt:
