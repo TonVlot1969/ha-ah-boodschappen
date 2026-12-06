@@ -200,6 +200,7 @@ class DemoClient:
 # --------------------------------------------------------------------------- real
 
 API = "https://api.ah.nl"
+MAX_RECIPE_DETAILS = 15
 LOGIN_URL = ("https://login.ah.nl/secure/oauth/authorize?client_id=appie"
              "&redirect_uri=appie://login-exit&response_type=code")
 HEADERS = {
@@ -332,7 +333,7 @@ class RealClient:
                             {"group": "menugang", "values": ["hoofdgerecht"]}]}})
             for r in data.get("recipeSearch", {}).get("result", []):
                 found.setdefault(r["id"], r)
-        out = []
+        candidates = []
         for r in found.values():
             t = r.get("time") or {}
             cook = t.get("cook") or 0
@@ -342,6 +343,10 @@ class RealClient:
             if "veganistisch" not in tags and "vegetarisch" not in tags \
                     and "zonder vlees/vis" not in tags:
                 continue
+            candidates.append((r, t, tags))
+        random.shuffle(candidates)  # elke keer een andere selectie, en niet tientallen details ophalen
+        out = []
+        for r, t, tags in candidates[:MAX_RECIPE_DETAILS]:
             detail = self._graphql(self._RECIPE_DETAIL, {"id": r["id"]}).get("recipe") or {}
             imgs = r.get("images") or []
             out.append({

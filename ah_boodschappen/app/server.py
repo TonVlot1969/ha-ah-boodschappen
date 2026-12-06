@@ -21,6 +21,33 @@ STATIC = Path(__file__).resolve().parent / "static"
 CONFIG_FILE = Path(os.environ.get("AH_CONFIG_FILE") or ROOT / "config.json")
 
 
+_job = {"running": False, "result": None, "error": None, "started": 0.0}
+_job_lock = threading.Lock()
+
+
+def _build(client) -> None:
+    try:
+        _job["result"] = planner.build_proposal(client, load_config())
+        _job["error"] = None
+    except Exception as e:  # noqa: BLE001
+        _job["error"] = str(e)
+    finally:
+        _job["running"] = False
+
+
+def proposal_status(client, fresh: bool) -> dict:
+    """Voorstel maken duurt even (veel AH-calls). Doe het op de achtergrond en laat de pagina pollen."""
+    with _job_lock:
+        if fresh and not _job["running"]:
+            _job["result"] = None
+        if _job["result"] is not None and not _job["running"]:
+            return _job["result"]
+        if not _job["running"]:
+            _job.update(running=True, error=None, started=time.time())
+            threading.Thread(target=_build, args=(client,), daemon=True).start()
+        return {"pending": True, "seconds": int(time.time() - _job["started"]), "error": _job["error"]}
+
+
 def load_config() -> dict:
     return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
 
@@ -55,9 +82,8 @@ class Handler(BaseHTTPRequestHandler):
             cfg = load_config()
             logged = cfg["mode"] != "ah" or self.client.logged_in()
             self._json({"mode": cfg["mode"], "logged_in": logged, "login_url": LOGIN_URL})
-        elif self.path == "/api/proposal":
-            cfg = load_config()
-            self._json(planner.build_proposal(self.client, cfg))
+        elif self.path.split("?")[0] == "/api/proposal":
+            self._json(proposal_status(self.client, "fresh=1" in self.path))
         else:
             self._json({"error": "niet gevonden"}, 404)
 
@@ -110,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = load_config()
             cfg["pantry"] = sorted({p.strip().lower() for p in data.get("pantry", []) if p.strip()})
             CONFIG_FILE.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+            _job["result"] = None
             self._json({"pantry": cfg["pantry"]})
         else:
             self._json({"error": "niet gevonden"}, 404)

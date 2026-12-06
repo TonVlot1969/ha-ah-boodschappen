@@ -325,6 +325,7 @@ def build_proposal(client, cfg: dict) -> dict:
 
     recipes = safe("recepten", lambda: client.search_recipes(cfg["max_active_minutes"]), [])
     chosen, alternatives = pick_recipes(recipes, cfg, state)
+    alternatives = alternatives[:5]  # elk recept kost tientallen AH-zoekopdrachten
     for r in chosen + alternatives:
         for ing in r["ingredients"]:
             ing["amount"], ing["amount_unit"], ing["amount_label"] = ingredient_amount(ing)
