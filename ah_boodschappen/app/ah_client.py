@@ -21,6 +21,7 @@ import gzip
 import html
 import json
 import random
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -247,9 +248,8 @@ class RealClient:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                raw = resp.read()
-                return json.loads(raw) if raw else {}
+            raw = self._fetch(req)
+            return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:
             if e.code == 401 and auth:
                 raise _Unauthorized() from e
@@ -263,6 +263,22 @@ class RealClient:
             raise err from e
         except urllib.error.URLError as e:
             raise AHError(f"AH niet bereikbaar: {e.reason}") from e
+
+    @staticmethod
+    def _fetch(req, attempts: int = 3) -> bytes:
+        """Netwerkhaperingen (TLS-timeout e.d.) opvangen met een paar nieuwe pogingen.
+        HTTP-fouten van AH zelf worden niet herhaald."""
+        for i in range(attempts):
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    return resp.read()
+            except urllib.error.HTTPError:
+                raise
+            except (urllib.error.URLError, TimeoutError, OSError):
+                if i == attempts - 1:
+                    raise
+                time.sleep(1 + i * 2)
+        return b""
 
     def _call(self, method, path, body=None, params=None):
         try:
