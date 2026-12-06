@@ -165,11 +165,20 @@ def _keep_alive(client, every_hours: float = 12) -> None:
             print(f"AH-login verversen mislukt: {e}")
 
 
+def _prewarm(client, every_hours: float = 6) -> None:
+    """Maak het voorstel alvast klaar (bij opstarten en elke paar uur), zodat de pagina direct opent."""
+    while True:
+        if client.logged_in() and not _job["running"]:
+            proposal_status(client, fresh=True)
+        time.sleep(every_hours * 3600)
+
+
 def main():
     cfg = load_config()
     Handler.client = make_client(cfg["mode"])
     if cfg["mode"] == "ah":
         threading.Thread(target=_keep_alive, args=(Handler.client,), daemon=True).start()
+    threading.Thread(target=_prewarm, args=(Handler.client,), daemon=True).start()
     if cfg["mode"] == "ah" and not Handler.client.logged_in():
         print("Let op: nog niet ingelogd bij AH. Log in via de app-pagina.")
     port = int(os.environ.get("AH_PORT") or cfg["port"])
